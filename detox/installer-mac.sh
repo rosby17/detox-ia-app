@@ -7,6 +7,7 @@
 set -euo pipefail
 VERSION="mac-v1.0.0"
 EMPREINTE="cbc29d6e316d06e659d01222ec9dfaa13bbfb5597ba6b8112cbd6faacb37971f"
+TAILLE=280174971
 ADRESSE="${DETOX_ADRESSE:-https://github.com/rosby17/detox-ia-app/releases/download/$VERSION/Detox-IA-mac-arm64.zip}"
 
 installer() {
@@ -22,12 +23,24 @@ installer() {
   travail="$(mktemp -d "${TMPDIR:-/tmp}/detox-ia.XXXXXX")"
   trap 'rm -rf "$travail"' EXIT
   echo "1/3 Téléchargement de Détox IA $VERSION"
-  curl -fL --retry 3 --progress-bar -o "$travail/app.zip" "$ADRESSE" || arret "le téléchargement a échoué. Vérifie ta connexion, puis relance la commande."
+  # Une connexion qui coupe ne fait pas repartir de zéro : le morceau déjà reçu est gardé et complété, même si on relance la commande.
+  local cache="$HOME/Library/Caches/detox-ia-installation" fichier avant sans_progres=0
+  mkdir -p "$cache"; fichier="$cache/$VERSION.zip"
+  recu() { stat -f%z "$fichier" 2>/dev/null || echo 0; }
+  while (( $(recu) < TAILLE )); do
+    avant=$(recu)
+    curl -fL --http1.1 --connect-timeout 20 --speed-limit 1000 --speed-time 30 -C - --progress-bar -o "$fichier" "$ADRESSE" && break
+    if (( $(recu) > avant )); then sans_progres=0; else sans_progres=$((sans_progres + 1)); fi
+    (( sans_progres < 6 )) || arret "la connexion coupe trop souvent. Relance la même commande plus tard : le téléchargement reprendra à $(( $(recu) * 100 / TAILLE )) %."
+    echo "La connexion a coupé à $(( $(recu) * 100 / TAILLE )) %. Reprise dans quelques secondes."
+    sleep "${DETOX_PAUSE:-5}"
+  done
   echo "2/3 Vérification du fichier"
-  [[ "$(shasum -a 256 "$travail/app.zip" | cut -d' ' -f1)" == "$EMPREINTE" ]] || arret "le fichier reçu est incomplet ou modifié. Rien n'a été installé."
-  ditto -x -k "$travail/app.zip" "$travail/contenu"
+  [[ "$(shasum -a 256 "$fichier" | cut -d' ' -f1)" == "$EMPREINTE" ]] || { rm -f "$fichier"; arret "le fichier reçu est abîmé ou modifié. Rien n'a été installé, relance la commande."; }
+  ditto -x -k "$fichier" "$travail/contenu"
   echo "3/3 Installation"
   bash "$travail/contenu/Detox-IA/detox/installer.sh" "$travail/contenu/Detox-IA/Détox IA.app" >/dev/null || arret "la copie dans $applications a échoué."
+  rm -f "$fichier"; rmdir "$cache" 2>/dev/null || true
   echo "Détox IA est installée. Ouvre-la depuis le dossier Applications."
   command -v opencode >/dev/null || [[ -x "$HOME/.opencode/bin/opencode" ]] || echo "Il manque OpenCode, que l'application utilise. Installe-le et mets ta clé avec https://detoxai.tools-cl.com/documentation"
 }
