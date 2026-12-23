@@ -1,0 +1,32 @@
+{
+  "defaultTheme": "detox-ia",
+  "defaultThemeSetAt": "__NOW__",
+  "defaultAppearance": "dark",
+  "defaultAppearanceSetAt": "__NOW__",
+  "threadGroupsEnabled": true,
+  "providerInstances": {
+    "opencode": {
+      "driver": "opencode",
+      "enabled": true,
+      "config": {
+        "enabled": true
+      }
+    },
+    "codex": {
+      "driver": "codex",
+      "enabled": false
+    },
+    "claudeAgent": {
+      "driver": "claudeAgent",
+      "enabled": false
+    }
+  },
+  "defaultModelSelection": {
+    "instanceId": "opencode",
+    "model": "detox-ia/deepseek-v4.1-flash-abliterated"
+  },
+  "textGenerationModelSelection": {
+    "instanceId": "opencode",
+    "model": "detox-ia/deepseek-v4.1-flash-abliterated"
+  }
+}
